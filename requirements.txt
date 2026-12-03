@@ -1,4 +1,5 @@
 Flask>=3.0
+gunicorn
 # Optional: enables Claude-powered answers in "Ask Aetherstar".
 # Without it the assistant uses its built-in keyword matcher.
 # anthropic>=0.40
