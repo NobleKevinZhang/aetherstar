@@ -1,0 +1,34 @@
+{% extends "layout.html" %}
+
+{% block title %}Ask Aetherstar{% endblock %}
+
+{% block heading %}Ask Aetherstar{% endblock %}
+
+{% block main %}
+<p class="lede">Describe what you are looking for and the assistant will find matches in our database.</p>
+
+<section class="chat" aria-label="Chat">
+  <div id="chat-log" class="chat-log" aria-live="polite">
+    <div class="bubble assistant">
+      <p>Hi! Tell me your grade and interests. For example:</p>
+      <ul class="examples">
+        <li><button type="button" class="chip" data-example>free online coding competitions</button></li>
+        <li><button type="button" class="chip" data-example>summer biology research for a sophomore</button></li>
+        <li><button type="button" class="chip" data-example>paid internship due soon</button></li>
+        <li><button type="button" class="chip" data-example>writing contests for juniors</button></li>
+      </ul>
+    </div>
+  </div>
+
+  <form id="chat-form" class="chat-form">
+    <label class="sr-only" for="chat-input">Your question</label>
+    <input id="chat-input" type="text" maxlength="500" placeholder="What are you looking for?" autocomplete="off" required>
+    <button class="button" type="submit">Ask</button>
+  </form>
+  <p class="hint" id="chat-mode">Recommendations come from the Aetherstar database. Always confirm details on the program's website.</p>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='ask.js') }}"></script>
+{% endblock %}

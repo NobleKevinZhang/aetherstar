@@ -1,0 +1,58 @@
+{% extends "layout.html" %}
+
+{% block title %}My applications · Aetherstar{% endblock %}
+
+{% block heading %}My applications{% endblock %}
+
+{% block main %}
+<p class="lede">Draft every answer in one place, with a live word counter. Prompts load automatically when a program has them.</p>
+
+<div class="two-col">
+  <section>
+    {% if applications %}
+      <div class="app-list">
+        {% for a in applications %}
+          <a class="app-row" href="{{ url_for('application', application_id=a.id) }}">
+            <div>
+              <strong>{{ a.title }}</strong>
+              <span class="status status-{{ a.status }}">{{ a.status|replace('-', ' ')|capitalize }}</span>
+            </div>
+            <div class="muted">
+              {% if a.prompt_count %}{{ a.written }} of {{ a.prompt_count }} prompts started ·
+                <span class="mono">{{ a.words }}</span> words{% else %}No prompts yet{% endif %}
+            </div>
+            <div class="deadline deadline-{{ a.deadline_info.state }}">
+              {% if a.deadline %}Due {{ a.deadline_info.label }} · {{ a.deadline_info.relative }}{% else %}No deadline set{% endif %}
+            </div>
+          </a>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <h3>No applications yet</h3>
+        <p>Start one from the form, or open any opportunity and choose “Start an application”.</p>
+      </div>
+    {% endif %}
+  </section>
+
+  <aside class="side-box">
+    <h2>Start a new application</h2>
+    <form class="stack" action="{{ url_for('new_application') }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>From an opportunity
+        <select name="opportunity_id">
+          <option value="">Custom (type a title below)</option>
+          {% for c in choices %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Title <span class="muted">(needed for custom)</span>
+        <input name="title" maxlength="150" placeholder="e.g. Summer research at State U">
+      </label>
+      <label>Deadline <span class="muted">(optional)</span>
+        <input name="deadline" type="date">
+      </label>
+      <button class="button" type="submit">Create</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}

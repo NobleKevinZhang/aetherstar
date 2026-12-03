@@ -1,0 +1,25 @@
+{% extends "layout.html" %}
+
+{% block title %}Profile · Aetherstar{% endblock %}
+
+{% block heading %}Your profile{% endblock %}
+
+{% block main %}
+<p class="lede">Your grade helps the assistant suggest the right opportunities.</p>
+
+<form class="stack form-small" action="{{ url_for('profile') }}" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <p><strong>{{ current_user.username }}</strong>{% if current_user.is_admin %} <span class="badge">Admin</span>{% endif %}</p>
+  <label>Grade
+    <select name="grade"><option value="">—</option>
+      {% for g in (9, 10, 11, 12) %}<option value="{{ g }}" {{ 'selected' if current_user.grade == g }}>{{ g }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>State
+    <select name="state"><option value="">—</option>
+      {% for code, info in states.items() %}<option value="{{ code }}" {{ 'selected' if current_user.state == code }}>{{ info[0] }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="button" type="submit">Save</button>
+</form>
+{% endblock %}

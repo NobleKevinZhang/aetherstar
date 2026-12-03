@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ top }} · Aetherstar{% endblock %}
+
+{% block main %}
+<section class="error-page">
+  <p class="error-code mono">{{ top }}</p>
+  <h1>{{ bottom }}</h1>
+  <p><a class="button" href="javascript:history.back()">Go back</a>
+     <a class="text-link" href="{{ url_for('index') }}">Home</a></p>
+</section>
+{% endblock %}

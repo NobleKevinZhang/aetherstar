@@ -1,0 +1,24 @@
+{% extends "layout.html" %}
+{% from "_macros.html" import card with context %}
+
+{% block title %}Saved · Aetherstar{% endblock %}
+
+{% block heading %}Saved opportunities{% endblock %}
+
+{% block main %}
+{% if results %}
+  <p class="results-actions">
+    <a class="text-link" href="{{ url_for('calendar_ics', saved='1') }}">Add my saved deadlines to a calendar</a>
+    <a class="text-link" href="{{ url_for('calendar_view', saved='1') }}">See them on the calendar</a>
+  </p>
+  <div class="grid">
+    {% for o in results %}{{ card(o, saved) }}{% endfor %}
+  </div>
+{% else %}
+  <div class="empty">
+    <h3>Nothing saved yet</h3>
+    <p>Press “Save” on any card and it will show up here and on your calendar.
+       <a href="{{ url_for('index') }}">Start browsing.</a></p>
+  </div>
+{% endif %}
+{% endblock %}

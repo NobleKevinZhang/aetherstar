@@ -1,0 +1,17 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ heading }} · Aetherstar{% endblock %}
+
+{% block heading %}{{ heading }}{% endblock %}
+
+{% block main %}
+<p class="crumbs"><a href="{{ url_for('admin') }}">← Manage</a></p>
+
+<form class="stack form-narrow"
+      action="{{ url_for('admin_edit', opportunity_id=opportunity_id) if opportunity_id else url_for('admin_new') }}"
+      method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% include "_opportunity_fields.html" %}
+  <button class="button" type="submit">Save</button>
+</form>
+{% endblock %}

@@ -1,0 +1,81 @@
+{% extends "layout.html" %}
+
+{% block title %}Manage · Aetherstar{% endblock %}
+
+{% block heading %}Manage opportunities{% endblock %}
+
+{% block main %}
+
+<div class="admin-actions">
+  <a class="button" href="{{ url_for('admin_new') }}">Add an opportunity</a>
+  <a class="button ghost" href="{{ url_for('admin_export') }}">Export CSV</a>
+  <form class="inline-form" action="{{ url_for('admin_import') }}" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label class="sr-only" for="import-file">CSV file</label>
+    <input id="import-file" type="file" name="file" accept=".csv,text/csv" required>
+    <button class="button ghost" type="submit">Import CSV</button>
+  </form>
+</div>
+<p class="hint">Tip: export first, edit the spreadsheet, then import it back. Rows with the same name and organization update the existing entry.</p>
+
+<h2>Waiting for review ({{ pending|length }})</h2>
+{% if pending %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>Organization</th><th>Shared by</th><th></th></tr></thead>
+      <tbody>
+        {% for p in pending %}
+          <tr>
+            <td><a href="{{ url_for('opportunity', opportunity_id=p.id) }}">{{ p.name }}</a></td>
+            <td>{{ p.organization }}</td>
+            <td>{{ p.username or '—' }}</td>
+            <td class="actions">
+              <a class="button ghost small" href="{{ url_for('admin_edit', opportunity_id=p.id) }}">Review</a>
+              <form action="{{ url_for('admin_approve', opportunity_id=p.id) }}" method="post">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button small" type="submit">Approve</button>
+              </form>
+              <form action="{{ url_for('admin_delete', opportunity_id=p.id) }}" method="post" data-confirm="Reject and delete this submission?">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button danger small" type="submit">Reject</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="muted">Nothing waiting.</p>
+{% endif %}
+
+<h2>Everything ({{ rows|length }})</h2>
+<form class="inline-form" method="get" action="{{ url_for('admin') }}" role="search">
+  <label class="sr-only" for="admin-q">Filter by name</label>
+  <input id="admin-q" name="q" type="search" value="{{ search }}" placeholder="Filter by name or organization">
+  <button class="button ghost" type="submit">Filter</button>
+</form>
+
+<div class="table-wrap">
+  <table>
+    <thead><tr><th>Name</th><th>Type</th><th>Deadline</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><a href="{{ url_for('opportunity', opportunity_id=r.id) }}">{{ r.name }}</a><br><span class="muted">{{ r.organization }}</span></td>
+          <td>{{ r.type_name }}</td>
+          <td class="mono">{{ r.deadline or '—' }}{% if r.deadline and r.deadline_estimated %} (est.){% endif %}</td>
+          <td>{{ r.status }}</td>
+          <td class="actions">
+            <a class="button ghost small" href="{{ url_for('admin_edit', opportunity_id=r.id) }}">Edit</a>
+            <form action="{{ url_for('admin_delete', opportunity_id=r.id) }}" method="post" data-confirm="Delete “{{ r.name }}”? This cannot be undone.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="button danger small" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

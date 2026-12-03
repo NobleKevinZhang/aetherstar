@@ -1,0 +1,15 @@
+{% extends "layout.html" %}
+
+{% block title %}Share an opportunity · Aetherstar{% endblock %}
+
+{% block heading %}Share an opportunity{% endblock %}
+
+{% block main %}
+<p class="lede">Found something great? Add it so other students can find it. An admin reviews each submission before it appears.</p>
+
+<form class="stack form-narrow" action="{{ url_for('submit') }}" method="post">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% include "_opportunity_fields.html" %}
+  <button class="button" type="submit">Submit for review</button>
+</form>
+{% endblock %}

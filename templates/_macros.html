@@ -1,0 +1,67 @@
+{# Reusable pieces. Import with:
+   {% from "_macros.html" import card, constellation with context %} #}
+
+{# A small constellation drawn for a subject (see helpers.CONSTELLATIONS) #}
+{% macro constellation(slug, size=48) %}
+  {% set c = constellations.get(slug) %}
+  {% if c %}
+  <svg class="constellation" viewBox="0 0 100 100" width="{{ size }}" height="{{ size }}" aria-hidden="true">
+    {% for a, b in c.lines %}
+      <line x1="{{ c.points[a][0] }}" y1="{{ c.points[a][1] }}" x2="{{ c.points[b][0] }}" y2="{{ c.points[b][1] }}"/>
+    {% endfor %}
+    {% for x, y in c.points %}
+      <circle cx="{{ x }}" cy="{{ y }}" r="3.6"/>
+    {% endfor %}
+  </svg>
+  {% endif %}
+{% endmacro %}
+
+
+{# One opportunity as a card. `saved` is the set of bookmarked ids. #}
+{% macro card(o, saved) %}
+  {% set d = deadline_info(o) %}
+  <article class="card">
+    <div class="card-top">
+      <span class="badge badge-type">{{ o.type_name }}</span>
+      <span class="deadline deadline-{{ d.state }}">
+        {% if d.state == 'rolling' %}{{ d.label }}
+        {% elif d.state == 'closed' %}Closed · {{ d.label }}
+        {% else %}{{ d.label }} · {{ d.relative }}{% endif %}
+      </span>
+    </div>
+
+    <h3><a href="{{ url_for('opportunity', opportunity_id=o.id) }}">{{ o.name }}</a></h3>
+    <p class="org">{{ o.organization }}</p>
+    <p class="blurb">{{ o.description|truncate(140) }}</p>
+
+    <ul class="tags">
+      {% for s in o.subjects %}<li class="tag tag-subject">{{ s.name }}</li>{% endfor %}
+      <li class="tag">Grades {{ o.min_grade }}–{{ o.max_grade }}</li>
+      <li class="tag">{{ difficulty_names[o.difficulty] }}</li>
+      <li class="tag">
+        {% if o.mode == 'online' %}Online
+        {% elif o.city %}{{ o.city }}, {{ o.state }}{% if o.mode == 'hybrid' %} + online{% endif %}
+        {% else %}{{ o.mode|capitalize }}{% endif %}
+        {% if o.distance is defined and o.distance is not none %} · {{ o.distance }} mi{% endif %}
+      </li>
+      {% if o.cost %}<li class="tag">{{ o.cost }}</li>{% endif %}
+    </ul>
+
+    <div class="card-actions">
+      {% if current_user %}
+        <form action="{{ url_for('toggle_save', opportunity_id=o.id) }}" method="post">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+          <button class="button ghost small" type="submit" aria-pressed="{{ 'true' if o.id in saved else 'false' }}">
+            {{ 'Saved ✓' if o.id in saved else 'Save' }}
+          </button>
+        </form>
+      {% else %}
+        <a class="button ghost small" href="{{ url_for('login', next=request.full_path.rstrip('?')) }}">Log in to save</a>
+      {% endif %}
+      {% if o.deadline %}
+        <a class="text-link" href="{{ url_for('opportunity_ics', opportunity_id=o.id) }}">Add to calendar</a>
+      {% endif %}
+    </div>
+  </article>
+{% endmacro %}

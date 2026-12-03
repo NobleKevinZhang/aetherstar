@@ -1,0 +1,85 @@
+{# The form fields shared by "Share an opportunity" and the admin editor.
+   Expects:  form  (a dict or request.form)  and  errors (a list). #}
+{% set chosen = form.getlist('subjects') if form.getlist is defined else (form.subjects or []) %}
+{% set is_admin = current_user and current_user.is_admin %}
+
+{% if errors %}
+  <div class="flash flash-error" role="alert">
+    <strong>Please fix these:</strong>
+    <ul>{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul>
+  </div>
+{% endif %}
+
+<label>Name <input name="name" value="{{ form.name or '' }}" maxlength="150" required></label>
+<label>Organization <input name="organization" value="{{ form.organization or '' }}" maxlength="150" required></label>
+<label>Description <textarea name="description" rows="4" maxlength="1500" required>{{ form.description or '' }}</textarea></label>
+<label>Website <input name="url" type="url" value="{{ form.url or '' }}" placeholder="https://" required></label>
+
+<div class="row">
+  <label>Type
+    <select name="type" required>
+      <option value="">Choose…</option>
+      {% for t in all_types %}<option value="{{ t.slug }}" {{ 'selected' if form.type == t.slug }}>{{ t.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Format
+    <select name="mode">
+      {% for m in ('online', 'in-person', 'hybrid') %}<option value="{{ m }}" {{ 'selected' if form.mode == m }}>{{ m|capitalize }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Difficulty
+    <select name="difficulty">
+      {% for n, label in difficulty_names.items() %}<option value="{{ n }}" {{ 'selected' if (form.difficulty|string == n|string) or (not form.difficulty and n == 2) }}>{{ label }}</option>{% endfor %}
+    </select>
+  </label>
+</div>
+
+<fieldset>
+  <legend>Subjects <span class="muted">(choose one or more)</span></legend>
+  <div class="check-grid">
+    {% for s in all_subjects %}
+      <label class="check"><input type="checkbox" name="subjects" value="{{ s.slug }}" {{ 'checked' if s.slug in chosen }}> {{ s.name }}</label>
+    {% endfor %}
+  </div>
+</fieldset>
+
+<div class="row">
+  <label>Lowest grade
+    <select name="min_grade">{% for g in (9, 10, 11, 12) %}<option value="{{ g }}" {{ 'selected' if (form.min_grade|string == g|string) or (not form.min_grade and g == 9) }}>{{ g }}</option>{% endfor %}</select>
+  </label>
+  <label>Highest grade
+    <select name="max_grade">{% for g in (9, 10, 11, 12) %}<option value="{{ g }}" {{ 'selected' if (form.max_grade|string == g|string) or (not form.max_grade and g == 12) }}>{{ g }}</option>{% endfor %}</select>
+  </label>
+  <label>City <input name="city" value="{{ form.city or '' }}" maxlength="80"></label>
+  <label>State
+    <select name="state">
+      <option value="">—</option>
+      {% for code, info in states.items() %}<option value="{{ code }}" {{ 'selected' if form.state == code }}>{{ code }}</option>{% endfor %}
+    </select>
+  </label>
+</div>
+
+{% if is_admin %}
+<div class="row">
+  <label>Latitude <input name="latitude" value="{{ form.latitude if form.latitude is not none and form.latitude is defined else '' }}" inputmode="decimal"></label>
+  <label>Longitude <input name="longitude" value="{{ form.longitude if form.longitude is not none and form.longitude is defined else '' }}" inputmode="decimal"></label>
+</div>
+<p class="hint">Leave latitude and longitude blank for in-person programs and we will use the state's center.</p>
+{% endif %}
+
+<div class="row">
+  <label>Cost <input name="cost" value="{{ form.cost or '' }}" maxlength="80" placeholder="Free, $50, Financial aid offered…"></label>
+  <label class="check"><input type="checkbox" name="is_free" value="1" {{ 'checked' if form.is_free|string in ('1', 'on', 'True', 'true') }}> Free to participate</label>
+</div>
+
+<div class="row">
+  <label>Deadline <input name="deadline" type="date" value="{{ form.deadline or '' }}"></label>
+  <label class="check"><input type="checkbox" name="deadline_estimated" value="1" {{ 'checked' if form.deadline_estimated|string in ('1', 'on', 'True', 'true') }}> This date is an estimate</label>
+</div>
+<label>Deadline note <span class="muted">(for rolling or approximate deadlines)</span>
+  <input name="deadline_note" value="{{ form.deadline_note or '' }}" maxlength="200" placeholder="Rolling, or: Registration opens in the fall">
+</label>
+
+<label>Application prompts <span class="muted">(optional, one per line; add “| 250” for a word limit)</span>
+  <textarea name="prompts" rows="3">{{ form.prompts or '' }}</textarea>
+</label>

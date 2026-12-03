@@ -1,0 +1,7 @@
+Flask>=3.0
+# Optional: enables Claude-powered answers in "Ask Aetherstar".
+# Without it the assistant uses its built-in keyword matcher.
+# anthropic>=0.40
+
+# For running the tests:
+# pytest

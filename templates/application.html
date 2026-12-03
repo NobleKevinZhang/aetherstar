@@ -1,0 +1,107 @@
+{% extends "layout.html" %}
+
+{% block title %}{{ item.title }} · Aetherstar{% endblock %}
+
+{% block main %}
+<p class="crumbs"><a href="{{ url_for('applications') }}">← My applications</a></p>
+
+<div class="app-head">
+  <h1>{{ item.title }}</h1>
+  <p class="muted">
+    {% if linked %}For <a href="{{ url_for('opportunity', opportunity_id=linked.id) }}">{{ linked.name }}</a> ·
+      <a href="{{ linked.url }}" target="_blank" rel="noopener noreferrer">official site ↗</a>{% endif %}
+  </p>
+  <p class="total-words" id="total-words" aria-live="polite">
+    <span class="mono" data-total>0</span> words across <span class="mono">{{ prompts|length }}</span> prompts
+  </p>
+</div>
+
+<div class="app-layout">
+  <section>
+    {# data-csrf is read by static/wordcount.js when it autosaves #}
+    <div id="prompts" data-api="{{ url_for('save_response', prompt_id=0) }}">
+      {% for p in prompts %}
+        <section class="prompt" data-id="{{ p.id }}" data-limit="{{ p.word_limit or '' }}">
+          <header>
+            <h2>Prompt {{ loop.index }}</h2>
+            <form action="{{ url_for('delete_prompt', prompt_id=p.id) }}" method="post">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="link-button" type="submit">Remove</button>
+            </form>
+          </header>
+          <label for="response-{{ p.id }}" class="prompt-text">{{ p.prompt_text }}</label>
+          <textarea id="response-{{ p.id }}" rows="9" placeholder="Start writing here…">{{ p.response }}</textarea>
+
+          <div class="counter" aria-live="polite">
+            <span class="count"><span class="mono" data-words>{{ p.words }}</span>{% if p.word_limit %} / <span class="mono">{{ p.word_limit }}</span>{% endif %} words</span>
+            <span class="chars muted"><span class="mono" data-chars>{{ p.response|length }}</span> characters</span>
+            <span class="save-state muted" data-state>Saved</span>
+          </div>
+          {% if p.word_limit %}
+            <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="{{ p.word_limit }}" aria-valuenow="{{ [p.words, p.word_limit]|min }}">
+              <div class="meter-fill"></div>
+            </div>
+          {% endif %}
+
+          <div class="prompt-tools">
+            <label class="button ghost small file-button">Upload a .txt file
+              <input type="file" accept=".txt,.md,text/plain" data-upload hidden>
+            </label>
+            <button class="button ghost small" type="button" data-copy-text>Copy text</button>
+          </div>
+        </section>
+      {% else %}
+        <div class="empty">
+          <h3>No prompts yet</h3>
+          <p>Add a prompt on the right, or paste several at once.</p>
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <aside class="app-side">
+    <form class="side-box stack" action="{{ url_for('update_application', application_id=item.id) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>Details</h2>
+      <label>Title <input name="title" value="{{ item.title }}" maxlength="150" required></label>
+      <label>Status
+        <select name="status">
+          {% for value, label in application_statuses %}<option value="{{ value }}" {{ 'selected' if item.status == value }}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label>Deadline <input name="deadline" type="date" value="{{ item.deadline or '' }}"></label>
+      <label>Notes <textarea name="notes" rows="4" maxlength="5000">{{ item.notes }}</textarea></label>
+      <button class="button" type="submit">Save details</button>
+      <p class="hint">Your deadline also appears on your calendar feed.</p>
+    </form>
+
+    <form class="side-box stack" action="{{ url_for('add_prompt', application_id=item.id) }}" method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>Add a prompt</h2>
+      <label>Prompt <textarea name="prompt_text" rows="3" maxlength="2000" required></textarea></label>
+      <label>Word limit <span class="muted">(optional)</span> <input name="word_limit" type="number" min="1" max="10000"></label>
+      <button class="button ghost" type="submit">Add</button>
+    </form>
+
+    <form class="side-box stack" action="{{ url_for('import_prompts', application_id=item.id) }}" method="post" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <h2>Paste or upload prompts</h2>
+      <label>One prompt per line
+        <textarea name="bulk_text" rows="4" placeholder="Describe a challenge you overcame. (250 words)"></textarea>
+      </label>
+      <label>…or a .txt file <input type="file" name="file" accept=".txt,.md,text/plain"></label>
+      <button class="button ghost" type="submit">Import</button>
+      <p class="hint">Word limits are picked up from “| 250” or “(250 words)” at the end of a line.</p>
+    </form>
+
+    <form class="side-box" action="{{ url_for('delete_application', application_id=item.id) }}" method="post" data-confirm="Delete this application and all of its drafts?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="button danger" type="submit">Delete application</button>
+    </form>
+  </aside>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='wordcount.js') }}"></script>
+{% endblock %}
