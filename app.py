@@ -1,27 +1,27 @@
-"""Aetherstar: Your place to discer the perfect opportunity.
+"""Aetherstar: one place to discover extracurricular opportunities.
 
-app.py is the "main" program, holding the web routes and what each URL does.
-Other programs hold important modules:
-    db.py             talks to SQLite
-    search.py         filters opportunities
-    opportunities.py  validates and saves opportunites
+This file holds the web routes (what each URL does). The heavier lifting
+lives in small modules:
+
+    db.py             talking to SQLite
+    search.py         filtering opportunities
+    opportunities.py  validating and saving opportunities
     assistant.py      the "Ask Aetherstar" chat
     helpers.py        dates, word counts, calendar files, login checks
     geo.py            states and distances
 
-LOCAL VERSION, RUN WITH: flask --app app run --debug
+Run it with:   flask --app app run --debug
 """
 
-# General Package Features
-import calendar as calendar_module #Calendar library
-import os   #Library handling file paths/env vars
-import re   #Validates usernames
-import secrets    #Generates secure, random tokens for user privacy
-from datetime import date, timedelta   #For timeline/calculating deadlines
+import calendar as calendar_module
+import os
+import re
+import secrets
+from datetime import date, timedelta
 
-#
 from flask import (Flask, Response, flash, g, jsonify, redirect,
                    render_template, request, session, url_for)
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import assistant
@@ -48,6 +48,14 @@ app.config["DATABASE"] = os.environ.get(
 app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # uploads up to 2 MB
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+# On a real server, set AETHERSTAR_PRODUCTION=1. Then login cookies are only
+# sent over HTTPS, and Flask trusts the hosting proxy's headers so that
+# generated links (like the calendar feed) use https:// and the real domain.
+# Leave it unset on your own computer, where the site runs over plain http.
+if os.environ.get("AETHERSTAR_PRODUCTION") == "1":
+    app.config["SESSION_COOKIE_SECURE"] = True
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_proto=1, x_host=1)
 
 
 def load_secret_key():
