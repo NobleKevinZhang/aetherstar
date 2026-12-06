@@ -49,12 +49,19 @@ TYPE_WORDS = {
     "research": ["research", "lab", "mentor"],
     "online-course": ["course", "class", "learn", "self-paced"],
 }
+LEVEL_WORDS = {
+    "middle-school": ["middle school", "middleschool", "6th grade",
+                      "7th grade", "8th grade", "junior high"],
+    "college": ["college", "undergrad", "undergraduate", "university"],
+}
 GRADE_WORDS = {"freshman": 9, "sophomore": 10, "junior": 11, "senior": 12}
 STOP_WORDS = {"a", "an", "the", "and", "or", "for", "in", "to", "of", "me",
               "i", "my", "any", "some", "that", "with", "is", "are", "can",
               "find", "show", "want", "need", "looking", "something",
               "opportunities", "opportunity", "programs", "program",
-              "good", "best", "grade", "free", "online", "soon"}
+              "good", "best", "grade", "free", "online", "soon", "middle",
+              "school", "college", "undergrad", "undergraduate",
+              "university", "junior"}
 
 MAX_RESULTS = 6
 
@@ -76,13 +83,20 @@ def interpret(message, grade=None):
             filters["type_slug"] = slug
             break
 
+    for slug, words in LEVEL_WORDS.items():
+        if any(word in text for word in words):
+            filters["level"] = slug
+            break
+
     for word, number in GRADE_WORDS.items():
         if word in text:
             grade = number
     match = re.search(r"\b(?:grade\s*)?(9|10|11|12)(?:th)?\s*grade?\b", text)
     if match:
         grade = int(match.group(1))
-    if grade:
+    # A grade only makes sense for high school, so skip it when the student
+    # asked about middle school or college.
+    if grade and filters.get("level") in (None, "high-school"):
         filters["grade"] = grade
 
     if "free" in text:
@@ -112,6 +126,7 @@ def summarize(opportunity):
         "organization": opportunity["organization"],
         "type": opportunity["type_name"],
         "subjects": [s["name"] for s in opportunity["subjects"]],
+        "levels": [lv["name"] for lv in opportunity["levels"]],
         "grades": f"{opportunity['min_grade']}-{opportunity['max_grade']}",
         "mode": opportunity["mode"],
         "cost": opportunity["cost"] or "",
@@ -127,6 +142,8 @@ def basic_reply(results, filters):
                 "browse by subject on the Discover page.")
 
     parts = []
+    if "level" in filters:
+        parts.append(filters["level"].replace("-", " "))
     if "subject" in filters:
         parts.append(filters["subject"].replace("-", " "))
     if "type_slug" in filters:
@@ -148,8 +165,8 @@ def ask_claude(message, history, candidates):
     import anthropic  # imported here so the site runs without the package
 
     system = (
-        "You are the Aetherstar guide, helping high school students find "
-        "extracurricular opportunities. You will receive CANDIDATES, a JSON "
+        "You are the Aetherstar guide, helping middle school, high school and "
+        "college students find extracurricular opportunities. You will receive CANDIDATES, a JSON "
         "list from our database. Recommend at most 5 of them that best fit "
         "the student's message. Never mention a program that is not in "
         "CANDIDATES. Dates marked '(est.)' are estimates, so say so. Keep "

@@ -4,14 +4,19 @@
 -- fits together.
 --
 --   users ──< saved >── opportunities ──< opportunity_subjects >── subjects
---     │                      │  └──────< opportunity_prompts
+--     │                      │  ├─────────< opportunity_levels >── levels
+--     │                      │  └─────────< opportunity_prompts
 --     │                      └─ types
 --     ├──< applications ──< prompts
 --     └──< experiences >── opportunities
 
+-- Every statement says IF NOT EXISTS, so this file is safe to run again on an
+-- existing database. seed.upgrade_database() relies on that: when a new
+-- table is added here, older databases pick it up automatically.
+
 PRAGMA foreign_keys = ON;
 
-CREATE TABLE users (
+CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE,
     hash TEXT NOT NULL,
@@ -24,26 +29,35 @@ CREATE TABLE users (
 );
 
 -- Lookup table: general categories such as Biology or Mathematics
-CREATE TABLE subjects (
+CREATE TABLE IF NOT EXISTS subjects (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL
 );
 
 -- Lookup table: what kind of opportunity it is (competition, job, ...)
-CREATE TABLE types (
+CREATE TABLE IF NOT EXISTS types (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     slug TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL
 );
 
-CREATE TABLE opportunities (
+-- Lookup table: who it is for (middle school, high school, college)
+CREATE TABLE IF NOT EXISTS levels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS opportunities (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     name TEXT NOT NULL,
     organization TEXT NOT NULL,
     description TEXT NOT NULL,
     url TEXT NOT NULL,
     type_id INTEGER NOT NULL REFERENCES types(id),
+    -- Grades only describe high school (9-12). Use `levels` for middle
+    -- school and college; the grade columns are ignored for those.
     min_grade INTEGER NOT NULL DEFAULT 9 CHECK (min_grade BETWEEN 9 AND 12),
     max_grade INTEGER NOT NULL DEFAULT 12 CHECK (max_grade BETWEEN 9 AND 12),
     -- 1 = foundational, 2 = intermediate, 3 = selective
@@ -70,19 +84,28 @@ CREATE TABLE opportunities (
     CHECK (min_grade <= max_grade)
 );
 
-CREATE INDEX opportunities_deadline ON opportunities (deadline);
-CREATE INDEX opportunities_status ON opportunities (status);
+CREATE INDEX IF NOT EXISTS opportunities_deadline ON opportunities (deadline);
+CREATE INDEX IF NOT EXISTS opportunities_status ON opportunities (status);
 
 -- Many-to-many: one opportunity can belong to several subjects
-CREATE TABLE opportunity_subjects (
+CREATE TABLE IF NOT EXISTS opportunity_subjects (
     opportunity_id INTEGER NOT NULL
         REFERENCES opportunities(id) ON DELETE CASCADE,
     subject_id INTEGER NOT NULL REFERENCES subjects(id),
     PRIMARY KEY (opportunity_id, subject_id)
 );
 
+-- Many-to-many: one opportunity can serve several levels (say middle AND
+-- high school)
+CREATE TABLE IF NOT EXISTS opportunity_levels (
+    opportunity_id INTEGER NOT NULL
+        REFERENCES opportunities(id) ON DELETE CASCADE,
+    level_id INTEGER NOT NULL REFERENCES levels(id),
+    PRIMARY KEY (opportunity_id, level_id)
+);
+
 -- Essay prompts that load automatically when a student starts an application
-CREATE TABLE opportunity_prompts (
+CREATE TABLE IF NOT EXISTS opportunity_prompts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     opportunity_id INTEGER NOT NULL
         REFERENCES opportunities(id) ON DELETE CASCADE,
@@ -92,7 +115,7 @@ CREATE TABLE opportunity_prompts (
 );
 
 -- A student's bookmarked opportunities
-CREATE TABLE saved (
+CREATE TABLE IF NOT EXISTS saved (
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     opportunity_id INTEGER NOT NULL
         REFERENCES opportunities(id) ON DELETE CASCADE,
@@ -102,7 +125,7 @@ CREATE TABLE saved (
 
 -- One row per application a student is working on.
 -- opportunity_id is NULL for custom applications the student typed in.
-CREATE TABLE applications (
+CREATE TABLE IF NOT EXISTS applications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     opportunity_id INTEGER REFERENCES opportunities(id) ON DELETE SET NULL,
@@ -117,10 +140,10 @@ CREATE TABLE applications (
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX applications_user ON applications (user_id);
+CREATE INDEX IF NOT EXISTS applications_user ON applications (user_id);
 
 -- Each question in an application, with the student's draft answer
-CREATE TABLE prompts (
+CREATE TABLE IF NOT EXISTS prompts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     application_id INTEGER NOT NULL
         REFERENCES applications(id) ON DELETE CASCADE,
@@ -131,10 +154,10 @@ CREATE TABLE prompts (
     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX prompts_application ON prompts (application_id);
+CREATE INDEX IF NOT EXISTS prompts_application ON prompts (application_id);
 
 -- Students sharing how an opportunity went. One per student per opportunity.
-CREATE TABLE experiences (
+CREATE TABLE IF NOT EXISTS experiences (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     opportunity_id INTEGER NOT NULL
         REFERENCES opportunities(id) ON DELETE CASCADE,

@@ -17,6 +17,7 @@ import calendar as calendar_module
 import os
 import re
 import secrets
+import tempfile
 from datetime import date, timedelta
 
 from flask import (Flask, Response, flash, g, jsonify, redirect,
@@ -25,6 +26,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import assistant
+import backup
 import db
 import opportunities as opps
 from geo import STATES
@@ -34,7 +36,7 @@ from helpers import (CONSTELLATIONS, DIFFICULTY_NAMES, admin_required,
                      make_event, parse_date, parse_prompt_lines, pretty_date,
                      safe_next, today, word_count)
 from search import filters_from_args, search_opportunities
-from seed import ensure_database
+from seed import ensure_database, upgrade_database
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -45,7 +47,9 @@ os.makedirs(app.instance_path, exist_ok=True)
 
 app.config["DATABASE"] = os.environ.get(
     "AETHERSTAR_DB", os.path.join(app.instance_path, "aetherstar.db"))
-app.config["MAX_CONTENT_LENGTH"] = 2 * 1024 * 1024  # uploads up to 2 MB
+# Uploads up to 25 MB. CSV files and prompt files are tiny; the limit is this
+# high so an admin can restore a database backup (see admin_restore).
+app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 
@@ -86,6 +90,7 @@ APPLICATION_STATUSES = [
     ("declined", "Declined"),
 ]
 MAX_RESPONSE_CHARS = 50000
+RESULTS_PER_PAGE = 24
 
 
 # ---------------------------------------------------------------------------
@@ -127,6 +132,7 @@ def inject_globals():
         "current_user": g.get("user"),
         "all_subjects": db.execute("SELECT * FROM subjects ORDER BY name"),
         "all_types": db.execute("SELECT * FROM types ORDER BY id"),
+        "all_levels": db.execute("SELECT * FROM levels ORDER BY id"),
         "states": STATES,
         "difficulty_names": DIFFICULTY_NAMES,
         "constellations": CONSTELLATIONS,
@@ -142,9 +148,12 @@ def with_params(**changes):
     """Rebuild the current URL with some query parameters changed.
 
     with_params(subject="biology") keeps every other filter in place.
-    A value of None or "" removes that parameter.
+    A value of None or "" removes that parameter. Changing any filter also
+    drops "page", so a new search starts on page 1 (pass page= to keep it).
     """
     args = request.args.to_dict()
+    if "page" not in changes:
+        args.pop("page", None)
     for key, value in changes.items():
         if value in (None, ""):
             args.pop(key, None)
@@ -180,6 +189,10 @@ def get_opportunity(opportunity_id):
         "SELECT s.slug, s.name FROM subjects s "
         "JOIN opportunity_subjects os ON os.subject_id = s.id "
         "WHERE os.opportunity_id = ? ORDER BY s.name", opportunity_id)
+    opportunity["levels"] = db.execute(
+        "SELECT l.slug, l.name FROM levels l "
+        "JOIN opportunity_levels ol ON ol.level_id = l.id "
+        "WHERE ol.opportunity_id = ? ORDER BY l.id", opportunity_id)
     return opportunity
 
 
@@ -209,18 +222,41 @@ def ics_response(text, filename):
 def index():
     """Browse and search. Every control is a plain GET parameter."""
     filters = filters_from_args(request.args)
-    results = search_opportunities(**filters)
+    everything = search_opportunities(**filters)
 
+    # Show one page at a time. Out-of-range or invalid ?page= values are
+    # nudged to the nearest real page instead of causing an error.
+    pages = max(1, -(-len(everything) // RESULTS_PER_PAGE))
+    try:
+        page = int(request.args.get("page", 1))
+    except ValueError:
+        page = 1
+    page = min(max(page, 1), pages)
+    first = (page - 1) * RESULTS_PER_PAGE
+    results = everything[first:first + RESULTS_PER_PAGE]
+    paging = {"page": page, "pages": pages, "total": len(everything),
+              "start": first + 1 if results else 0, "end": first + len(results)}
+
+    # The counts on the subject tiles follow the chosen level, so "College"
+    # shows how many college opportunities each subject has.
+    count_sql = ("SELECT s.slug, COUNT(*) AS n FROM opportunity_subjects os "
+                 "JOIN subjects s ON s.id = os.subject_id "
+                 "JOIN opportunities o ON o.id = os.opportunity_id "
+                 "WHERE o.status = 'approved'")
+    count_params = []
+    if filters["level"]:
+        count_sql += (" AND o.id IN (SELECT ol.opportunity_id "
+                      "FROM opportunity_levels ol JOIN levels l "
+                      "ON l.id = ol.level_id WHERE l.slug = ?)")
+        count_params.append(filters["level"])
     subject_counts = {row["slug"]: row["n"] for row in db.execute(
-        "SELECT s.slug, COUNT(*) AS n FROM opportunity_subjects os "
-        "JOIN subjects s ON s.id = os.subject_id "
-        "JOIN opportunities o ON o.id = os.opportunity_id "
-        "WHERE o.status = 'approved' GROUP BY s.slug")}
+        count_sql + " GROUP BY s.slug", *count_params)}
 
     return render_template("index.html", results=results, filters=filters,
-                           subject_counts=subject_counts,
+                           paging=paging, subject_counts=subject_counts,
                            saved=saved_ids(),
-                           filtering=bool(request.args))
+                           filtering=any(key != "page"
+                                         for key in request.args))
 
 
 @app.route("/opportunity/<int:opportunity_id>")
@@ -895,6 +931,55 @@ def admin_export():
     """Download the whole catalog as a CSV (a backup and an import template)."""
     return Response(opps.export_csv(), mimetype="text/csv", headers={
         "Content-Disposition": "attachment; filename=aetherstar.csv"})
+
+
+@app.route("/admin/backup.db")
+@admin_required
+def admin_backup():
+    """Download a full copy of the database, including accounts.
+
+    Keep it private: it contains every student's password hash and drafts.
+    """
+    data = backup.make_backup(app.config["DATABASE"])
+    return Response(data, mimetype="application/octet-stream", headers={
+        "Content-Disposition": "attachment; filename="
+                               f'"aetherstar-backup-{today().isoformat()}.db"'})
+
+
+@app.route("/admin/restore", methods=["POST"])
+@admin_required
+def admin_restore():
+    """Replace ALL site data with an uploaded backup file.
+
+    Used to move to a new host, or to undo a mistake. Before anything is
+    replaced, the current database is saved next to it as
+    "<name>.before-restore".
+    """
+    if request.form.get("confirm", "").strip() != "RESTORE":
+        return apology("Type RESTORE in the box to confirm.")
+    upload = request.files.get("file")
+    if not upload or not upload.filename:
+        return apology("Choose a backup file first.")
+
+    handle, path = tempfile.mkstemp(suffix=".db")
+    os.close(handle)
+    try:
+        upload.save(path)
+        problem = backup.check_backup(path)
+        if problem:
+            return apology(problem)
+
+        database = app.config["DATABASE"]
+        with open(database + ".before-restore", "wb") as file:
+            file.write(backup.make_backup(database))
+        db.close_connection()
+        backup.restore_backup(path, database)
+        upgrade_database()   # an older backup gains any newer tables
+    finally:
+        os.remove(path)
+
+    flash("Backup restored.", "success")
+    return redirect(url_for("admin"))
 
 
 # ---------------------------------------------------------------------------

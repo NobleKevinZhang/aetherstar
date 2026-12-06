@@ -7,3 +7,6 @@ venv/
 .env
 .venv/
 .idea/
+aetherstar_import*.csv
+aetherstar_review.csv
+capplica_*.csv

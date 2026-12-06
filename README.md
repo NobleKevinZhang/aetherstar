@@ -82,6 +82,7 @@ app.py              Routes: what each URL does. Start reading here.
 helpers.py          Dates, word counts, .ics files, login and CSRF checks
 db.py               Small wrapper around sqlite3: db.execute("SELECT ...", value)
 schema.sql          All tables, with comments. The map of the data.
+backup.py           Download and restore a full copy of the database
 opportunities.py    Validate, save, import and export opportunities
 search.py           Turns URL filters into one SQL query
 assistant.py        The Ask Aetherstar logic
@@ -95,8 +96,55 @@ static/*.png, *.svg Logo, favicon and the rhombus decorations
 static/app.js       Filter auto-submit, copy buttons, confirmations
 static/wordcount.js Word counter, limit meter, autosave
 static/ask.js       The chat box
-tests/              37 automated tests
+tests/              55 automated tests
 ```
+
+## Levels: middle school, high school, college
+
+Every opportunity has one or more **levels** (Middle School, High School,
+College), and the Discover page has a "Who is it for?" row that filters by
+level. Levels are a lookup table like subjects, so an opportunity for
+several levels is one row that carries several labels. Types now include
+Scholarship and Volunteering as well as Competition, Summer Program, Job /
+Internship, Research and Online Course.
+
+* **Grades 9 to 12 only describe high school.** The grade filter, and the
+  grade tag on cards, apply only to opportunities labelled High School.
+* **Adding many at once:** copy `opportunities_template.csv`, fill in one row
+  per opportunity, and use *Import CSV* on the Manage page. In the `levels`
+  column write one or more of `MS`, `HS`, `College` separated by semicolons
+  (`HS;College`). A blank `levels` cell means High School. `type` and
+  `subjects` use the names shown on the site, and `subjects` can also be a
+  semicolon list. Rows with problems are skipped and reported; re-importing
+  a row with the same name and organization updates it instead of
+  duplicating it.
+* **Upgrading an existing database:** nothing to do. On start,
+  `seed.upgrade_database()` adds the new tables, types and levels and labels
+  every older opportunity High School, without touching your accounts or
+  applications.
+
+## Backups and moving to a new host
+
+The CSV export holds opportunities only. A **backup** (Manage → Backup and
+restore → Download backup) is a copy of the whole database: opportunities,
+accounts, applications, saved items and reviews. It is a plain SQLite file,
+so any host that can run the site can use it.
+
+* **Back up regularly**, and always before a big import or a move. Keep
+  backups private: they contain every student's data and password hashes.
+* **To move hosts:** download a backup, deploy the code on the new host
+  (with a persistent disk and `AETHERSTAR_DB` pointing at it), sign in as an
+  admin, and upload the file under *Restore from a backup*. If the new site
+  has no admin yet, sign up, run `flask --app app make-admin`, then restore;
+  the restored accounts replace the empty ones.
+* **Restore replaces everything.** Before it does, the current database is
+  saved next to the live file as `<name>.before-restore`. Only the most
+  recent safety copy is kept.
+* Uploads are limited to 25 MB. A backup with thousands of accounts and
+  applications is still far smaller than that.
+
+The Discover page shows 24 opportunities per page (`RESULTS_PER_PAGE` in
+`app.py`).
 
 ## Look and feel
 

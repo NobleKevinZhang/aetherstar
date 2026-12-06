@@ -25,9 +25,20 @@ SUBJECTS = [
 TYPES = [
     ("competition", "Competition"),
     ("summer-program", "Summer Program"),
+    ("scholarship", "Scholarship"),
+    ("volunteering", "Volunteering"),
     ("job-internship", "Job / Internship"),
     ("research", "Research"),
     ("online-course", "Online Course"),
+    ("misc", "Misc"),
+]
+
+# Who an opportunity is for. Listed youngest first; the order is the order
+# of the buttons on the Discover page.
+LEVELS = [
+    ("middle-school", "Middle School"),
+    ("high-school", "High School"),
+    ("college", "College"),
 ]
 
 # Starting-point essay prompts. They are NOT copied from any official

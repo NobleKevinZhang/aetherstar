@@ -4,6 +4,8 @@ Each test is a short story: set something up, do one thing, check what
 happened. Read the test names to see what the site promises to do.
 """
 
+import io
+import os
 import re
 
 from conftest import make_admin, opportunity_id, post, register
@@ -431,3 +433,266 @@ def test_ask_endpoint_rejects_empty_and_huge_messages(client):
                        headers=headers).status_code == 400
     assert client.post("/api/ask", json={"message": "x" * 501},
                        headers=headers).status_code == 400
+
+
+# ------------------------------------------------------------------- levels
+
+def _submit_level(admin, name, levels, type_slug="scholarship"):
+    """Publish one opportunity through the admin form with these levels."""
+    data = dict(SUBMISSION, name=name, type=type_slug, levels=levels)
+    assert post(admin, "/admin/opportunity/new", data).status_code == 302
+
+
+def _admin_client(app, username):
+    admin = app.test_client()
+    register(admin, username)
+    make_admin(username)
+    return admin
+
+
+def test_levels_and_new_types_exist(client):
+    page = client.get("/").get_data(as_text=True)
+    for label in ("Middle School", "High School", "College",
+                  "Scholarship", "Volunteering", "Misc"):
+        assert label in page
+
+
+def test_starter_opportunities_are_high_school(client):
+    page = client.get("/?level=high-school").get_data(as_text=True)
+    assert "USA Computing Olympiad" in page
+    page = client.get("/?level=college").get_data(as_text=True)
+    assert "USA Computing Olympiad" not in page
+
+
+def test_level_filter_and_multiple_levels(client, app):
+    admin = _admin_client(app, "levelboss")
+    _submit_level(admin, "Aardvark College Grant", ["college"])
+    _submit_level(admin, "Badger Middle Contest", ["middle-school"],
+                  "competition")
+    _submit_level(admin, "Cobra Everyone Prize", ["middle-school",
+                                                  "high-school", "college"])
+
+    college = client.get("/?level=college").get_data(as_text=True)
+    assert "Aardvark College Grant" in college
+    assert "Cobra Everyone Prize" in college
+    assert "Badger Middle Contest" not in college
+
+    middle = client.get("/?level=middle-school").get_data(as_text=True)
+    assert "Badger Middle Contest" in middle
+    assert "Aardvark College Grant" not in middle
+
+    # Levels combine with the other filters.
+    page = client.get("/?level=middle-school&type=competition").get_data(
+        as_text=True)
+    assert "Badger Middle Contest" in page
+    assert "Cobra Everyone Prize" not in page
+
+
+def test_grade_filter_ignores_college_only_opportunities(client, app):
+    admin = _admin_client(app, "gradeboss")
+    _submit_level(admin, "Dingo College Only Fund", ["college"])
+    page = client.get("/?grade=10").get_data(as_text=True)
+    assert "Dingo College Only Fund" not in page
+
+
+def test_blank_level_defaults_to_high_school(client, app):
+    admin = _admin_client(app, "defaultboss")
+    data = dict(SUBMISSION, name="Emu Default Level Award")
+    post(admin, "/admin/opportunity/new", data)
+    page = client.get("/?level=high-school").get_data(as_text=True)
+    assert "Emu Default Level Award" in page
+
+
+def test_unknown_level_is_rejected(client, app):
+    admin = _admin_client(app, "badlevelboss")
+    data = dict(SUBMISSION, name="Fox Bad Level", levels=["graduate"])
+    response = post(admin, "/admin/opportunity/new", data)
+    assert response.status_code == 400
+    assert "Unknown level: graduate" in response.get_data(as_text=True)
+
+
+def test_csv_accepts_level_shorthand(client, app):
+    admin = _admin_client(app, "csvlevelboss")
+    csv_text = (
+        "name,organization,description,url,type,subjects,levels\n"
+        "Gecko Grant,Gecko Org,A grant.,https://example.org/g,scholarship,"
+        "biology,HS;College\n"
+        "Heron Help,Heron Org,Volunteer work.,https://example.org/h,"
+        "volunteering,biology,MS\n")
+    response = post(admin, "/admin/import", {
+        "file": (io.BytesIO(csv_text.encode()), "levels.csv")},
+        content_type="multipart/form-data")
+    assert response.status_code == 302
+
+    assert "Gecko Grant" in client.get("/?level=college").get_data(
+        as_text=True)
+    assert "Heron Help" in client.get("/?level=middle-school").get_data(
+        as_text=True)
+    assert "Heron Help" not in client.get("/?level=high-school").get_data(
+        as_text=True)
+    exported = admin.get("/admin/export.csv").get_data(as_text=True)
+    assert "high-school;college" in exported
+
+
+def test_assistant_understands_levels():
+    assert assistant.interpret("scholarships for college")["level"] == \
+        "college"
+    middle = assistant.interpret("math contests for middle school")
+    assert middle["level"] == "middle-school"
+    assert "grade" not in middle
+    assert "level" not in assistant.interpret("research for a sophomore")
+
+
+def test_old_database_is_upgraded_without_losing_data(tmp_path):
+    """A database made before levels existed gains them on the next start."""
+    import sqlite3
+    import subprocess
+    import sys
+    old = tmp_path / "old.db"
+    connection = sqlite3.connect(old)
+    schema = open("schema.sql", encoding="utf-8").read()
+    # Rebuild the old layout: no levels tables, no new types.
+    schema = schema[:schema.index("-- Lookup table: who it is for")] + \
+        schema[schema.index("CREATE TABLE IF NOT EXISTS opportunities"):]
+    schema = schema.replace(
+        "CREATE TABLE IF NOT EXISTS opportunity_levels (", "CREATE TABLE x (")
+    connection.executescript(schema)
+    connection.execute("INSERT INTO types (slug, name) VALUES "
+                       "('competition', 'Competition')")
+    connection.execute("INSERT INTO subjects (slug, name) VALUES "
+                       "('biology', 'Biology')")
+    connection.execute(
+        "INSERT INTO opportunities (name, organization, description, url, "
+        "type_id) VALUES ('Old Program', 'Org', 'Desc', 'https://x.org', 1)")
+    connection.commit()
+    connection.close()
+
+    script = (
+        "import app, db\n"
+        "with app.app.app_context():\n"
+        "    print(db.execute('SELECT l.slug FROM opportunity_levels ol "
+        "JOIN levels l ON l.id = ol.level_id')[0]['slug'])\n"
+        "    print(len(db.execute(\"SELECT 1 FROM types WHERE slug = "
+        "'scholarship'\")))\n"
+        "    print(db.execute('SELECT COUNT(*) AS n FROM opportunities')"
+        "[0]['n'])\n")
+    environment = dict(os.environ, AETHERSTAR_DB=str(old))
+    result = subprocess.run([sys.executable, "-c", script],
+                            capture_output=True, text=True, env=environment,
+                            cwd=os.path.dirname(os.path.dirname(__file__)))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == ["high-school", "1", "1"]
+
+
+def test_subject_counts_follow_the_level(client, app):
+    admin = _admin_client(app, "countboss")
+    _submit_level(admin, "Ibis College Grant", ["college"])
+
+    def count(page, subject):
+        pattern = rf"{subject}</span>\s*<span class=\"tile-count\">(\d+)"
+        return int(re.search(pattern, page).group(1))
+
+    everything = client.get("/").get_data(as_text=True)
+    college = client.get("/?level=college").get_data(as_text=True)
+    # The grant is filed under Biology, so the college count is at least 1
+    # but smaller than the all-levels count. No college item is Chemistry.
+    assert 1 <= count(college, "Biology") < count(everything, "Biology")
+    assert count(college, "Chemistry") == 0
+
+
+# ------------------------------------------------------------------- paging
+
+def test_home_page_is_split_into_pages(client):
+    first = client.get("/").get_data(as_text=True)
+    assert first.count('<article class="card">') == 24
+    assert "Page 1 of" in first
+    assert "Next →" in first and "← Previous" not in first
+
+    second = client.get("/?page=2").get_data(as_text=True)
+    assert "Page 2 of" in second
+    assert "← Previous" in second
+    assert first.split('<h3><a href="')[1] != second.split('<h3><a href="')[1]
+
+
+def test_bad_page_numbers_are_corrected(client):
+    assert client.get("/?page=abc").status_code == 200
+    assert client.get("/?page=-4").status_code == 200
+    last = client.get("/?page=9999").get_data(as_text=True)
+    assert "Next →" not in last          # clamped to the final page
+    assert "← Previous" in last
+
+
+def test_changing_a_filter_returns_to_page_one(client):
+    page = client.get("/?page=2").get_data(as_text=True)
+    subject_links = re.findall(r'class="tile[^"]*" href="([^"]+)"', page)
+    assert subject_links
+    assert all("page=" not in link for link in subject_links)
+
+
+def test_small_results_have_no_pager(client):
+    page = client.get("/?q=olympiad").get_data(as_text=True)
+    assert 'class="pager"' not in page
+
+
+# ------------------------------------------------------------ backup/restore
+
+def _upload_restore(admin, data, confirm="RESTORE", name="backup.db"):
+    return post(admin, "/admin/restore", {
+        "file": (io.BytesIO(data), name), "confirm": confirm},
+        content_type="multipart/form-data")
+
+
+def test_backup_and_restore_are_admin_only(client, app):
+    assert client.get("/admin/backup.db").status_code == 302
+    register(client, "plainstudent")
+    assert client.get("/admin/backup.db").status_code in (302, 403)
+    response = _upload_restore(client, b"x")
+    assert response.status_code in (302, 403)
+
+
+def test_backup_downloads_a_real_database(client, app):
+    admin = _admin_client(app, "backupboss")
+    response = admin.get("/admin/backup.db")
+    assert response.status_code == 200
+    assert response.data.startswith(b"SQLite format 3")
+    assert "aetherstar-backup-2026-12-02.db" in \
+        response.headers["Content-Disposition"]
+
+
+def test_restore_brings_back_accounts_exactly_as_backed_up(client, app):
+    admin = _admin_client(app, "restoreboss")
+    register(app.test_client(), "keepme")
+    data = admin.get("/admin/backup.db").data
+
+    register(app.test_client(), "lostme")          # created AFTER the backup
+    response = _upload_restore(admin, data)
+    assert response.status_code == 302
+
+    def can_log_in(username):
+        visitor = app.test_client()
+        return post(visitor, "/login", {
+            "username": username, "password": "correct-horse-1"}
+        ).status_code == 302
+
+    assert can_log_in("keepme")
+    assert not can_log_in("lostme")
+    assert can_log_in("restoreboss")
+
+
+def test_restore_refuses_bad_input(client, app):
+    admin = _admin_client(app, "pickyboss")
+    good = admin.get("/admin/backup.db").data
+
+    assert _upload_restore(admin, good, confirm="yes").status_code == 400
+    response = _upload_restore(admin, b"this is not a database")
+    assert response.status_code == 400
+    assert "not a database file" in response.get_data(as_text=True)
+
+    import sqlite3
+    import tempfile
+    path = os.path.join(tempfile.mkdtemp(), "empty.db")
+    sqlite3.connect(path).execute("CREATE TABLE other (x)").connection.close()
+    response = _upload_restore(admin, open(path, "rb").read())
+    assert response.status_code == 400
+    assert "does not look like an Aetherstar backup" in \
+        response.get_data(as_text=True)

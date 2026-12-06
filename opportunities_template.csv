@@ -1,0 +1,3 @@
+name,organization,description,url,type,subjects,levels,min_grade,max_grade,difficulty,mode,city,state,cost,is_free,deadline,deadline_note,deadline_estimated,prompts
+EXAMPLE - delete this row,Example Foundation,One or two sentences about the opportunity.,https://example.org,scholarship,mathematics;physics,HS;College,9,12,2,online,,,Free,1,2027-03-01,,1,Why do you deserve this award? | 250
+EXAMPLE - second row (middle school),Example Club,Another example showing a middle school competition.,https://example.org/club,competition,biology,MS,9,12,1,in-person,Newark,NJ,$20,0,,Rolling,0,

@@ -199,6 +199,23 @@ legend { font-weight: 500; font-size: 0.9rem; padding-inline: 0.4rem; }
 .chip:hover { border-color: var(--accent); }
 .chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 
+/* "Who is it for?": a joined row of buttons, one of which is always active. */
+.levels {
+  display: inline-flex; max-width: 100%; overflow-x: auto;
+  border: 1px solid var(--line); border-radius: 99px;
+  background: var(--surface); padding: 3px; gap: 2px;
+}
+.level {
+  padding: 0.35rem 1rem; border-radius: 99px; color: var(--ink);
+  text-decoration: none; font: 600 0.9rem var(--font-body);
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .level { padding: 0.35rem 0.4rem; font-size: 0.75rem; }
+}
+.level:hover { background: var(--accent-soft); }
+.level.active { background: var(--accent); color: var(--accent-ink); }
+
 .more-filters { margin-top: 1rem; }
 .more-filters summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; color: var(--accent); }
 .filter-grid {
@@ -212,6 +229,11 @@ legend { font-weight: 500; font-size: 0.9rem; padding-inline: 0.4rem; }
 }
 .results-head h2 { margin: 0; }
 .results-actions { display: flex; gap: 1rem; flex-wrap: wrap; align-items: baseline; }
+
+.pager {
+  display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 0.75rem; margin-top: 1.5rem;
+}
 
 /* Cards */
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); margin-top: 1rem; }
@@ -233,6 +255,7 @@ legend { font-weight: 500; font-size: 0.9rem; padding-inline: 0.4rem; }
   color: var(--muted); text-decoration: none;
 }
 .tag-subject { color: var(--accent); background: var(--accent-soft); border-color: transparent; }
+.tag-level { color: var(--star); background: var(--star-soft); border-color: transparent; }
 .card-actions { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
 .card-actions form { margin: 0; }
 

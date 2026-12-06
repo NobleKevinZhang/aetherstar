@@ -18,6 +18,20 @@
 </div>
 <p class="hint">Tip: export first, edit the spreadsheet, then import it back. Rows with the same name and organization update the existing entry.</p>
 
+<details class="more-filters">
+  <summary>Backup and restore</summary>
+  <p class="hint">The CSV above holds opportunities only. A <strong>backup</strong> is a copy of everything: opportunities, accounts, applications, saved items and reviews. Download one regularly, and before moving to a new host. Keep the file private, because it contains every student's data.</p>
+  <p><a class="button ghost" href="{{ url_for('admin_backup') }}">Download backup</a></p>
+  <form class="stack form-narrow" action="{{ url_for('admin_restore') }}" method="post" enctype="multipart/form-data">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Restore from a backup</h3>
+    <p class="hint"><strong>This replaces everything on the site</strong> with the contents of the file, including accounts. The current data is first saved on the server as a safety copy.</p>
+    <label>Backup file <input type="file" name="file" accept=".db" required></label>
+    <label>Type RESTORE to confirm <input name="confirm" autocomplete="off" required></label>
+    <button class="button danger" type="submit">Restore backup</button>
+  </form>
+</details>
+
 <h2>Waiting for review ({{ pending|length }})</h2>
 {% if pending %}
   <div class="table-wrap">

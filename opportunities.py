@@ -22,10 +22,22 @@ from helpers import format_prompts, parse_date, parse_prompt_lines
 
 MODES = ("online", "in-person", "hybrid")
 
+# Used when an opportunity does not say who it is for (an older CSV file, or
+# a form with no box ticked). Everything on the site began as high school.
+DEFAULT_LEVEL = "high-school"
+
+# Shorthand accepted in CSV files and forms, so a spreadsheet can say "HS;MS".
+LEVEL_ALIASES = {
+    "ms": "middle-school", "middle": "middle-school",
+    "hs": "high-school", "high": "high-school",
+    "university": "college", "undergraduate": "college",
+    "undergrad": "college",
+}
+
 # The column order used for CSV export. Import accepts the same names.
 CSV_COLUMNS = [
     "name", "organization", "description", "url", "type", "subjects",
-    "min_grade", "max_grade", "difficulty", "mode", "city", "state",
+    "levels", "min_grade", "max_grade", "difficulty", "mode", "city", "state",
     "latitude", "longitude", "cost", "is_free", "deadline", "deadline_note",
     "deadline_estimated", "prompts",
 ]
@@ -121,6 +133,27 @@ def clean_opportunity(form):
     if not subject_ids:
         errors.append("Choose at least one subject.")
 
+    # --- levels (one or more; blank means high school) ---
+    if hasattr(form, "getlist"):
+        raw_levels = form.getlist("levels")
+    else:
+        raw_levels = form.get("levels") or []
+    if isinstance(raw_levels, str):
+        raw_levels = re.split(r"[;,]", raw_levels)
+    levels = _lookup("levels")
+    level_ids = []
+    for raw in raw_levels:
+        raw = str(raw).strip().lower()
+        if not raw:
+            continue
+        raw = LEVEL_ALIASES.get(raw, raw)
+        if raw not in levels:
+            errors.append(f"Unknown level: {raw}")
+        elif levels[raw] not in level_ids:
+            level_ids.append(levels[raw])
+    if not level_ids:
+        level_ids = [levels[DEFAULT_LEVEL]]
+
     # --- grades, difficulty, mode ---
     min_grade = _to_int(form.get("min_grade"), 9, 12, "Lowest grade",
                         errors, 9)
@@ -159,6 +192,7 @@ def clean_opportunity(form):
         "url": url,
         "type_id": type_id,
         "subject_ids": subject_ids,
+        "level_ids": level_ids,
         "min_grade": min_grade,
         "max_grade": max_grade,
         "difficulty": difficulty,
@@ -209,6 +243,8 @@ def save_opportunity(data, opportunity_id=None, status=None,
                 *values, opportunity_id)
             db.execute("DELETE FROM opportunity_subjects "
                        "WHERE opportunity_id = ?", opportunity_id)
+            db.execute("DELETE FROM opportunity_levels "
+                       "WHERE opportunity_id = ?", opportunity_id)
             db.execute("DELETE FROM opportunity_prompts "
                        "WHERE opportunity_id = ?", opportunity_id)
 
@@ -216,6 +252,10 @@ def save_opportunity(data, opportunity_id=None, status=None,
             db.execute("INSERT INTO opportunity_subjects "
                        "(opportunity_id, subject_id) VALUES (?, ?)",
                        opportunity_id, subject_id)
+        for level_id in data["level_ids"]:
+            db.execute("INSERT INTO opportunity_levels "
+                       "(opportunity_id, level_id) VALUES (?, ?)",
+                       opportunity_id, level_id)
         for position, (prompt, limit) in enumerate(data["prompts"], start=1):
             db.execute("INSERT INTO opportunity_prompts "
                        "(opportunity_id, position, prompt_text, word_limit) "
@@ -236,6 +276,10 @@ def form_from_opportunity(opportunity_id):
         "SELECT s.slug FROM subjects s JOIN opportunity_subjects os "
         "ON os.subject_id = s.id WHERE os.opportunity_id = ?",
         opportunity_id)]
+    form["levels"] = [row["slug"] for row in db.execute(
+        "SELECT l.slug FROM levels l JOIN opportunity_levels ol "
+        "ON ol.level_id = l.id WHERE ol.opportunity_id = ? ORDER BY l.id",
+        opportunity_id)]
     form["prompts"] = format_prompts(db.execute(
         "SELECT prompt_text, word_limit FROM opportunity_prompts "
         "WHERE opportunity_id = ? ORDER BY position", opportunity_id))
@@ -255,6 +299,7 @@ def export_csv():
         form = form_from_opportunity(row["id"])
         row["type"] = row["type_name"]
         row["subjects"] = ";".join(form["subjects"])
+        row["levels"] = ";".join(form["levels"])
         row["prompts"] = form["prompts"]
         writer.writerow({column: row.get(column) for column in CSV_COLUMNS})
     return output.getvalue()

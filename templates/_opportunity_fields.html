@@ -1,6 +1,7 @@
 {# The form fields shared by "Share an opportunity" and the admin editor.
    Expects:  form  (a dict or request.form)  and  errors (a list). #}
 {% set chosen = form.getlist('subjects') if form.getlist is defined else (form.subjects or []) %}
+{% set chosen_levels = form.getlist('levels') if form.getlist is defined else (form.levels or []) %}
 {% set is_admin = current_user and current_user.is_admin %}
 
 {% if errors %}
@@ -43,6 +44,16 @@
   </div>
 </fieldset>
 
+<fieldset>
+  <legend>Who is it for? <span class="muted">(choose one or more)</span></legend>
+  <div class="check-grid">
+    {% for l in all_levels %}
+      <label class="check"><input type="checkbox" name="levels" value="{{ l.slug }}" {{ 'checked' if l.slug in chosen_levels or (not chosen_levels and l.slug == 'high-school') }}> {{ l.name }}</label>
+    {% endfor %}
+  </div>
+</fieldset>
+
+<p class="hint">Grades below only apply to high school opportunities. Leave them at 9 to 12 for middle school or college.</p>
 <div class="row">
   <label>Lowest grade
     <select name="min_grade">{% for g in (9, 10, 11, 12) %}<option value="{{ g }}" {{ 'selected' if (form.min_grade|string == g|string) or (not form.min_grade and g == 9) }}>{{ g }}</option>{% endfor %}</select>

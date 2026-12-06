@@ -22,7 +22,10 @@
       <div><dt>Subjects</dt><dd>
         {% for s in item.subjects %}<a class="tag tag-subject" href="{{ url_for('index', subject=s.slug) }}">{{ s.name }}</a> {% endfor %}
       </dd></div>
+      <div><dt>Level</dt><dd>{% for l in item.levels %}<a class="tag tag-level" href="{{ url_for('index', level=l.slug) }}">{{ l.name }}</a> {% endfor %}</dd></div>
+      {% if item.levels|selectattr('slug', 'equalto', 'high-school')|list %}
       <div><dt>Grades</dt><dd>{{ item.min_grade }}–{{ item.max_grade }}</dd></div>
+      {% endif %}
       <div><dt>Difficulty</dt><dd>{{ difficulty_names[item.difficulty] }}</dd></div>
       <div><dt>Format</dt><dd>
         {{ item.mode|capitalize }}{% if item.city %} · {{ item.city }}, {{ item.state }}{% endif %}

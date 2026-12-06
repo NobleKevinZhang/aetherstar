@@ -36,7 +36,8 @@
 
     <ul class="tags">
       {% for s in o.subjects %}<li class="tag tag-subject">{{ s.name }}</li>{% endfor %}
-      <li class="tag">Grades {{ o.min_grade }}–{{ o.max_grade }}</li>
+      {% for l in o.levels %}<li class="tag tag-level">{{ l.name }}</li>{% endfor %}
+      {% if o.levels|selectattr('slug', 'equalto', 'high-school')|list %}<li class="tag">Grades {{ o.min_grade }}–{{ o.max_grade }}</li>{% endif %}
       <li class="tag">{{ difficulty_names[o.difficulty] }}</li>
       <li class="tag">
         {% if o.mode == 'online' %}Online

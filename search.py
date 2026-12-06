@@ -31,6 +31,7 @@ def filters_from_args(args):
         "q": args.get("q", "").strip()[:100],
         "subject": args.get("subject", ""),
         "type_slug": args.get("type", ""),
+        "level": args.get("level", ""),
         "grade": number("grade", 9, 12),
         "difficulty": number("difficulty", 1, 3),
         "mode": args.get("mode", ""),
@@ -42,7 +43,7 @@ def filters_from_args(args):
     }
 
 
-def search_opportunities(q="", subject="", type_slug="", grade=None,
+def search_opportunities(q="", subject="", type_slug="", level="", grade=None,
                          difficulty=None, mode="", state="", miles=None,
                          within_days=None, free_only=False,
                          show_closed=False, saved_by=None,
@@ -51,9 +52,12 @@ def search_opportunities(q="", subject="", type_slug="", grade=None,
     """Return matching opportunities (a list of dicts), soonest deadline first.
 
     Each result also carries "type_name", "type_slug", a "subjects" list
-    and, when we could measure it, "distance" in miles.
+    a "levels" list and, when we could measure it, "distance" in miles.
 
     Parameters worth explaining:
+        level       "middle-school", "high-school" or "college"
+        grade       9-12; only applies to high school opportunities, since
+                    middle school and college have no grade 9-12
         saved_by    only opportunities this user id has bookmarked
         date_from/date_to   only deadlines inside this range (date objects)
         any_word    match ANY search word instead of ALL of them
@@ -84,8 +88,18 @@ def search_opportunities(q="", subject="", type_slug="", grade=None,
     if type_slug:
         sql += " AND t.slug = ?"
         params.append(type_slug)
+    if level:
+        sql += (" AND o.id IN (SELECT ol.opportunity_id "
+                "FROM opportunity_levels ol "
+                "JOIN levels l ON l.id = ol.level_id WHERE l.slug = ?)")
+        params.append(level)
     if grade:
-        sql += " AND o.min_grade <= ? AND o.max_grade >= ?"
+        # Grades 9-12 only mean something for high school opportunities.
+        sql += (" AND o.min_grade <= ? AND o.max_grade >= ?"
+                " AND o.id IN (SELECT ol.opportunity_id "
+                "FROM opportunity_levels ol "
+                "JOIN levels l ON l.id = ol.level_id "
+                "WHERE l.slug = 'high-school')")
         params += [grade, grade]
     if difficulty:
         sql += " AND o.difficulty = ?"
@@ -123,6 +137,7 @@ def search_opportunities(q="", subject="", type_slug="", grade=None,
 
     rows = db.execute(sql, *params)
     attach_subjects(rows)
+    attach_levels(rows)
     rows = filter_by_distance(rows, state, miles)
 
     if limit:
@@ -130,23 +145,41 @@ def search_opportunities(q="", subject="", type_slug="", grade=None,
     return rows
 
 
-def attach_subjects(rows):
-    """Add a "subjects" list to each row, using one query for all rows."""
-    for row in rows:
-        row["subjects"] = []
-    if not rows:
-        return rows
+def _attach_labels(rows, key, table, link_table, link_column, order):
+    """Add a list of {"slug", "name"} labels to each row under ``key``.
 
+    Used for both subjects and levels. Rows are looked up in batches so a
+    page with 1000 opportunities cannot exceed SQLite's limit on the number
+    of ? placeholders in one query. ``order`` is the SQL ORDER BY column.
+    """
+    for row in rows:
+        row[key] = []
     by_id = {row["id"]: row for row in rows}
-    marks = ", ".join("?" for _ in by_id)
-    links = db.execute(
-        "SELECT os.opportunity_id, s.slug, s.name "
-        "FROM opportunity_subjects os JOIN subjects s ON s.id = os.subject_id "
-        f"WHERE os.opportunity_id IN ({marks}) ORDER BY s.name", *by_id)
-    for link in links:
-        by_id[link["opportunity_id"]]["subjects"].append(
-            {"slug": link["slug"], "name": link["name"]})
+    ids = list(by_id)
+
+    for start in range(0, len(ids), 500):
+        batch = ids[start:start + 500]
+        marks = ", ".join("?" for _ in batch)
+        links = db.execute(
+            f"SELECT k.opportunity_id, t.slug, t.name FROM {link_table} k "
+            f"JOIN {table} t ON t.id = k.{link_column} "
+            f"WHERE k.opportunity_id IN ({marks}) ORDER BY {order}", *batch)
+        for link in links:
+            by_id[link["opportunity_id"]][key].append(
+                {"slug": link["slug"], "name": link["name"]})
     return rows
+
+
+def attach_subjects(rows):
+    """Add a "subjects" list to each row."""
+    return _attach_labels(rows, "subjects", "subjects",
+                          "opportunity_subjects", "subject_id", "t.name")
+
+
+def attach_levels(rows):
+    """Add a "levels" list to each row (middle school, high school, ...)."""
+    return _attach_labels(rows, "levels", "levels",
+                          "opportunity_levels", "level_id", "t.id")
 
 
 def filter_by_distance(rows, state, miles):
