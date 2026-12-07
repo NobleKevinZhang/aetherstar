@@ -1,79 +1,110 @@
-# Aetherstar
+# AETHERSTAR
 
-A website that gathers extracurricular opportunities for high school
-students (competitions, summer programs, research, jobs, online courses)
-into one searchable place, with a deadline calendar, an AI assistant, and
-an application manager with a live word counter.
+By Kevin Zhang
+CS50 Fall 2026
 
-Built with **Python (Flask), SQLite, Jinja HTML templates, CSS, and
-JavaScript**, and organised the way a CS50 project is: readable code,
-comments that explain *why*, and plain tools you can learn from.
 
----
+# Summary
 
-## Quick start
+Aetherstar is a centralized website that gathers extracurricular opportunities for middle and high school students (competitions, summer programs, research, jobs, and online courses) into a searchable database, with a deadline calendar, an AI-powered assistant, and an account system to save your opportunities and applications.
+Aetherstar is built with Python (Flask), SQLite, Jinja/HTML, CSS, and Javascript.
+
+# GITHUB REPOSITORY 
+URL: https://github.com/NobleKevinZhang/aetherstar/
+**NOTE** This will go offline ~Jan 2027 for security reasons. 
+
+# Video
+
+URL: https://youtu.be/G5pbtVD5IUs
+
+
+# Requirements
+
+Python 3.9 or newer (Flask 3.0 or newer)
+VSCode/PyCharm/IDE Environment 
+Pip Library 
+(Optional): pytest (for running system checks), AI packages for AI-powering the search bar
+
+
+# Setup 
+
+If you would like to access the latest, updated version of Aetherstar, type in <https:Aetherstar.org> into your browser. 
+Otherwise, follow the implementation procedures below:
+
+**Terminal-Line Implementation**
+This requires the use of the command-line terminal in your IDE of choice.
 
 ```
-python -m venv venv
-source venv/bin/activate          # Windows: venv\Scripts\activate
-pip install -r requirements.txt
-flask --app app run --debug
+cd aetherstar   # Moves terminal to inner folder
+python -m venv venv   # Create a virtual environment 
+source venv/bin/activate   # Windows: venv\Scripts\activate  || Activiate environment
+pip install -r requirements.txt   # Installs packages listed in requirements.txt
+flask --app app run --debug   # Loads Flask app and starts running the server
 ```
 
-Open <http://127.0.0.1:5000>. The first run creates the database and loads
-about 35 starter opportunities automatically.
+Now, you can open <http://127.0.0.1:5000>. This should load in 35 starter opportunities. In the folder, there is also a .csv file of over 1100 opportunities, the latest iteration of Aetherstar's database. To implement it on your local server, follow these procedures:
 
-**Make yourself an admin** (so you can use the *Manage* page):
+**1. Make Yourself an Admin**
+This allows you to directly manage opportunities and load them onto your local version. 
+If you are on <https:aetherstar.org>, there is nothing you need to do. 
 
-1. Sign up on the site.
-2. In the terminal: `flask --app app make-admin` and type your username.
+1. Create an account on your local site
+2. In the terminal: `flask --app app make-admin`
+3. Type in your username
 
-**Run the tests:** `python -m pytest`
+**2. Add the Opportunities**
+1. Click "Manage" on the menu bar
+2. Click "Choose File" and then select the CSV file
+3. Press "Import CSV"
+
+**Testing the Database**
+`python -m pytest`
+
+Aetherstar's local servers come with 55 automated tests in the test_app.py file. 
+This is used in troubleshooting errors, and do not call on any real services or access any sensitive data (as it is a mockup). 
 
 ---
 
 ## What it does
 
-| Feature | Where | How it works |
+
+| Feature | Location | How it Works |
 |---|---|---|
-| Browse by **subject** and **type** | Home page | Click a subject tile or a type chip. Each is a plain link that adds `?subject=` or `?type=` to the URL. |
-| **Search bar** | Home page | Every word must appear in the name, organization, or description. |
+| Browse by **subject** and **type** | Home page | Click a "subject" or "type" tile to limit your hunt. Each one adds  `?subject=` or `?type=` to the URL. |
+| **Search bar** | Home page, Ask | Every word in the search query appear in the name, organization, or description. |
 | Filters | "More filters" | Grade, difficulty, format, deadline window, free only, and distance from a state. |
 | **Calendar sync** | Calendar page | A month grid, `.ics` downloads, "Add to Google Calendar", and a **private subscription link** that keeps a phone calendar up to date (see below). |
-| **Ask Aetherstar** | Ask page | Type what you want in plain English. Uses Claude if an API key is set, otherwise a built-in keyword matcher. |
-| **Applications** | Applications page | Start an application from any opportunity and its sample prompts load automatically. Add prompts by hand, paste many, or upload a `.txt`. Each answer has a **word counter** and **autosaves**. |
-| Share & review | Opportunity page, "Share one" | Students submit opportunities (held for admin review) and post ratings and experiences. |
-| **Maintain the data** | Manage page (admins) | Add, edit, delete, approve submissions, **import and export CSV**. No code changes needed. |
+| **Ask Aetherstar** | Ask page | Type what you want in plain English. It works the same as a rudimentary search engine; AI implementation contingent on API tokens |
+| **Applications** | Applications page | Start an application from any opportunity and sample prompts load automatically. Add prompts by hand or upload a `.txt`. Each answer has a **word counter** and **autosaves**. |
+| Share & review | Opportunity page, "Share one" | Students can submit opportunities (held for admin review) and post ratings and experiences. Admin can directly add opportunities. |
+| **Maintain the data** | Manage page (admins) | Add, edit, delete, approve submissions, **import and export CSV**. No need for editing the codebase. |
+
 
 ### How calendar syncing works
 
-Students get a private URL like `/feed/<long-random-token>.ics`. Calendar
-apps (Google, Apple, Outlook) re-download it every few hours, so any
-opportunity a student saves, and any application deadline they set, shows
-up on their phone automatically with reminders one week and one day
-before. The token is the only "password", so the page tells students to
-keep the link private.
 
+Each student acount generates a private URL like `/feed/<long-random-token>.ics`. Calendar apps (Google, Apple, Outlook) will re-download it every few hours, so any
+opportunity a student saves along with deadlines set will show up on their phones automatically. Reminders are set for one week and ne day before. The token is the only "password", so the page tells students to keep the link private.
+
+**NOTE**
 Google Calendar can only subscribe to a URL that is reachable from the
-internet, so the subscription link works once the site is deployed (not
-on `127.0.0.1`). Downloaded `.ics` files work anywhere.
+internet, so the subscription link will only work on <Aetherstar.org> 
+`.ics` file format work anywhere.
 
-### The AI assistant
 
-* **Without an API key** it reads the question with simple rules ("free",
-  "online", "sophomore", subject words) and runs the normal search.
+### Ask Aetherstar
+
+* **Without an API key** Functions as a regular search engine, reading the 
+question with simple rules ("free", "online", "sophomore", subject words) 
+and runs the normal search.
+
 * **With a key**: `pip install anthropic`, then set `ANTHROPIC_API_KEY`
-  (and optionally `ANTHROPIC_MODEL`) before starting the app. We send
-  Claude the question plus up to 25 candidate opportunities **from our own
-  database** and ask it to choose and explain. It can only recommend
-  items from that list, so it cannot invent programs. If the call fails
-  for any reason the site falls back to the basic mode.
-
-The Claude path could not be run in the environment where this project was
-written (no API key), so test it once with your own key. The fallback and
-everything else is covered by tests.
+  (and optionally `ANTHROPIC_MODEL`) before starting the app. This sends
+  the question to Claude with 25 opportunities from our database, then asks
+  Claude to choose and explain. That way, Claude can't hallucinate programs. 
 
 ---
+
 
 ## Project layout
 
@@ -99,14 +130,13 @@ static/ask.js       The chat box
 tests/              55 automated tests
 ```
 
+
 ## Levels: middle school, high school, college
 
 Every opportunity has one or more **levels** (Middle School, High School,
-College), and the Discover page has a "Who is it for?" row that filters by
-level. Levels are a lookup table like subjects, so an opportunity for
-several levels is one row that carries several labels. Types now include
-Scholarship and Volunteering as well as Competition, Summer Program, Job /
-Internship, Research and Online Course.
+College), and the Discover page has a "Who is it for?" row that can implement
+this filter. Types now include Scholarship and Volunteering as well as Competition, Summer Program, Job /Internship, Research and Online Course.
+
 
 * **Grades 9 to 12 only describe high school.** The grade filter, and the
   grade tag on cards, apply only to opportunities labelled High School.
@@ -123,16 +153,16 @@ Internship, Research and Online Course.
   every older opportunity High School, without touching your accounts or
   applications.
 
-## Backups and moving to a new host
+
+## Backups Features
 
 The CSV export holds opportunities only. A **backup** (Manage → Backup and
-restore → Download backup) is a copy of the whole database: opportunities,
-accounts, applications, saved items and reviews. It is a plain SQLite file,
-so any host that can run the site can use it.
+restore → Download backup) makes a copy of the whole database, including opportunities, accounts, applications, saved items, and reviews in SQLite file format. 
+
 
 * **Back up regularly**, and always before a big import or a move. Keep
   backups private: they contain every student's data and password hashes.
-* **To move hosts:** download a backup, deploy the code on the new host
+* **To move hosts:** Download a backup, deploy the code on the new host
   (with a persistent disk and `AETHERSTAR_DB` pointing at it), sign in as an
   admin, and upload the file under *Restore from a backup*. If the new site
   has no admin yet, sign up, run `flask --app app make-admin`, then restore;
@@ -140,84 +170,8 @@ so any host that can run the site can use it.
 * **Restore replaces everything.** Before it does, the current database is
   saved next to the live file as `<name>.before-restore`. Only the most
   recent safety copy is kept.
-* Uploads are limited to 25 MB. A backup with thousands of accounts and
-  applications is still far smaller than that.
+* Uploads are limited to 25 MB. However, for the current scope of the website, this should be ok.
+
 
 The Discover page shows 24 opportunities per page (`RESULTS_PER_PAGE` in
 `app.py`).
-
-## Look and feel
-
-The visual identity comes from the Aetherstar presentation (dusk gradient,
-arrow title banner, rhombus shapes, small-caps display type) shifted to a
-blue palette. **Everything about the look lives in `static/brand.css`**:
-change the `--dusk-*` colors there to re-tint the whole site, or `--accent`
-for buttons and links. Pages put their title in `{% block heading %}`, which
-`layout.html` turns into the arrow banner. Dark mode follows the device.
-`logo-gold.png` is the original gold logo, kept in case you want it back.
-
-## Design decisions
-
-**Flask + SQLite, no front-end framework.** Every page is rendered on the
-server and every filter is a normal link or form. That keeps the code easy
-to follow, makes pages shareable (the URL *is* the search), and means the
-site still works if JavaScript fails. JavaScript only adds conveniences:
-the word counter, autosave, and the chat box.
-
-**One validation path for opportunities.** The admin form, the student
-"Share one" form, the CSV import, and the seed script all call
-`clean_opportunity()` then `save_opportunity()`. A rule such as "grades
-must be 9 to 12" lives in exactly one place.
-
-**Easy to maintain.** Subjects and types are database tables, not code.
-Everything about an opportunity can be edited on the Manage page, and
-export, edit in a spreadsheet, import round-trips cleanly. For in-person
-programs with no coordinates, the state's center is filled in
-automatically.
-
-**Student submissions are moderated.** They are saved with status
-`pending` and only admins (and the author) can see them until approved.
-
-**Deadlines are honest.** Programs change dates every year. Each
-opportunity records whether its date is an estimate
-(`deadline_estimated`) and the site shows "(est.)" everywhere it appears,
-including in calendar events. Rolling programs have no date and are
-labelled instead of being given a fake one.
-
-**Distance is approximate on purpose.** Students pick a state and we
-measure from its center with the haversine formula. No street addresses
-are collected, which avoids storing location data and needs no outside
-geocoding service.
-
-**Word counting is identical in Python and JavaScript.** Both split on
-whitespace (`helpers.word_count` and `countWords` in `wordcount.js`), so
-the number you see while typing equals the number saved, and a test
-checks the Python side.
-
-**Security basics.**
-* Passwords are hashed (Werkzeug), never stored as text.
-* All SQL uses `?` placeholders, so user text can never become SQL.
-* Jinja escapes all output; the chat script builds the page with
-  `textContent` rather than HTML strings (a test checks that
-  `<script>` in a review is escaped).
-* Every POST needs a CSRF token (form field or `X-CSRF-Token` header).
-  Writing the tests found a real bug here: an empty token used to match
-  an empty session, so the check is now `bool(expected) and compare`.
-* Login `next=` redirects must stay on this site.
-* Students can only open their own applications (tests check this).
-
-## Things to do before a real launch
-
-* **Verify the starter data.** Dates marked "(est.)" are best guesses for
-  the 2026-27 cycle, and the sample application prompts are generic
-  starting points, not copies of any official form. Check each program's
-  website and correct it on the Manage page.
-* Set `AETHERSTAR_SECRET` to a long random value, serve over HTTPS, and
-  run with a production server such as gunicorn (not `flask run`).
-* Add login rate limiting and password reset by email.
-* Back up `instance/aetherstar.db` (or use *Export CSV* regularly; note
-  the CSV does not include accounts or applications).
-
-## Credits
-
-Original concept and content from [aetherstar.org](https://www.aetherstar.org).
